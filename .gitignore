@@ -1,0 +1,14 @@
+# Bundled games synced automatically by play.ps1 / port-to-r36h.ps1
+games/princess-arcade/games/
+
+# Local scripts and planning docs
+scripts/
+docs/
+
+# Packaged archives
+*.love
+
+# OS / editor clutter
+Thumbs.db
+.DS_Store
+*.log
