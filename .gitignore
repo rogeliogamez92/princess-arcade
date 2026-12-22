@@ -1,8 +1,10 @@
-# Bundled games synced automatically by play.ps1 / port-to-r36h.ps1
-games/princess-arcade/games/
+# Bundled games synced automatically by scripts/play.ps1 / scripts/port-to-r36h.ps1
+src/games/princess-arcade/games/
 
 # Local scripts and planning docs
-scripts/
+scripts/*
+!scripts/play.ps1
+!scripts/port-to-r36h.ps1
 docs/
 
 # Packaged archives

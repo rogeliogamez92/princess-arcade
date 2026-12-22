@@ -18,6 +18,7 @@ Keep these design principles in mind for every game:
 - **Resolution:** `640×480` (4:3), non-resizable, `vsync = 1`.
 - **OS / Runtime:** ArkOS running **LÖVE2D** (`.love` files in `EASYROMS\love2d\`).
 - **Windows PC testing:** In `conf.lua`, disable `t.modules.joystick` on Windows (`package.config:sub(1, 1) == "\\"`) to skip slow USB/HID scanning while keeping joystick support enabled on Linux (R36H).
+- **Ignore keyboard input on Linux (R36H) to prevent ArkOS `gptokeyb` double-input:** On the R36H, ArkOS's `gptokeyb` wrapper translates gamepad buttons/sticks into synthetic keyboard keys (`w/a/s/d`, `up/down/left/right`, `z/x/space`, `return`, `lshift/rshift`, etc.) *at the same time* SDL delivers real gamepad events. This causes double actions (e.g., pressing A/B triggering both jump and wand, Y walking left, or Start sending `return`). Always define `local IS_WINDOWS = package.config:sub(1, 1) == "\\"` in `main.lua` and guard all `love.keyboard.isDown(...)`, `love.keypressed(...)`, and `love.keyreleased(...)` behind `IS_WINDOWS` so desktop PC testing uses keyboard while R36H uses only real gamepad callbacks/polling (`love.joystick`, `love.gamepadpressed`, `love.gamepadreleased`).
 - **Prevent double-moves on discrete inputs (lanes, menus, grids):** On the R36H, D-Pad and left-stick inputs can overlap or jitter around the deadzone, causing a single press to skip two lanes/items at once. Always share a **cooldown** (e.g., `0.28s` for lane switches, `0.45s`+ for menu selection) across D-Pad, left stick, and keyboard; use **stick hysteresis** (e.g., engage at `0.50`, release at `0.25`); and ignore `isrepeat` in `love.keypressed`.
 
 ## Audio & Voice Guidelines
@@ -30,9 +31,10 @@ Keep these design principles in mind for every game:
   - `assets/audio/fat/` — Hungry Hippo (deep, warm, goofy cartoon voice with chomping and win phrases).
 
 ## Repository Layout
-Each game lives in its own kebab-case folder under `games/` (e.g. `games/princess-snake/`):
+All buildable source code and media live under `src/` (`src/games/`, `src/shared/`, `src/assets/`), and launcher/deploy scripts live under `scripts/`:
+Each game lives in its own kebab-case folder under `src/games/` (e.g. `src/games/princess-snake/`):
 - **Two-word unique titles:** All game titles must be **exactly two words** (e.g., *Starry Basket*, *Royal Cruise*, *Twinkle Box*), and avoid repeating title words already used by other games (such as *Princess*, *Rainbow*, or *Pop*).
-- `main.lua` — game entry point (required for discovery by `play.ps1` and `port-to-r36h.ps1`)
+- `main.lua` — game entry point (required for discovery by `scripts/play.ps1` and `scripts/port-to-r36h.ps1`)
 - `conf.lua` — LÖVE2D config (`t.window.title` is used as the display name when porting)
 - Up to **3 library `.lua` modules** (keep each game to **5 `.lua` files max**: `main.lua`, `conf.lua`, and up to 3 libs)
 - `cover.png` — optional `640×480` cover art for EmulationStation (excluded from the `.love` archive and copied to `love2d\images\` automatically). **For any image generation (covers, sprite sheets, backgrounds, etc.), do NOT run image-generation tools—instead, give the user a clear, ready-to-paste prompt in a fenced Markdown code block (` ```text `) to generate it in Gemini Web** (never fall back to screenshots or programmatic/in-engine renders for covers). For sprites and sprite sheets, always ask for a **transparent background** instead of a green chroma-key background.
@@ -49,7 +51,7 @@ Each game lives in its own kebab-case folder under `games/` (e.g. `games/princes
     - **No flat glow discs:** Avoid drawing solid translucent `love.graphics.circle` discs behind characters or wand tips—they look like hard circles rather than magic glow. Enhance sprites instead with crisp **twinkling 4-point star sparkles**, **pastel rainbow ribbon trails**, and (only if desired on small targets) very subtle backing halos (`~0.12` alpha).
     - **Crisp concave stars in LÖVE2D:** Never pass a concave 4-point or 5-point star directly to `love.graphics.polygon("fill", ...)`—LÖVE2D only fills convex polygons properly, which mangles concave stars into broken diamonds/blobs. Always draw stars as **convex triangles fanning from the center** (one triangle per edge `(cx, cy, p[i], p[i+1])`) or triangulate them first with `love.math.triangulate`.
     - **Generous R36H sizing:** Size characters and targets generously for the 3.5" `640×480` screen, adjusting visual draw scale independently of gameplay hitboxes.
-- **Shared root `assets/`** (`assets/audio/girl/`, `assets/audio/snake/`, `assets/audio/fat/`, etc.) — reusable assets shared across games. Games reference them via normal `"assets/..."` paths (e.g. `"assets/audio/girl/yay.wav"`), and `play.ps1` and `port-to-r36h.ps1` automatically detect and stage/bundle only the shared files referenced by each game.
+- **Shared `src/shared/` & `src/assets/`** (`src/shared/controller.lua`, `src/assets/audio/girl/`, `src/assets/audio/snake/`, `src/assets/audio/fat/`, etc.) — reusable Lua modules and assets shared across games. Games reference them via normal `"shared.controller"` / `"assets/..."` paths (e.g. `require("shared.controller")`, `"assets/audio/girl/yay.wav"`), and `scripts/play.ps1` and `scripts/port-to-r36h.ps1` automatically detect and stage/bundle only the shared files referenced by each game.
 
 Keep the repo root clean—do not place game-specific assets or cover images in the root directory.
 
@@ -75,8 +77,8 @@ Keep the repo root clean—do not place game-specific assets or cover images in 
 - **Unicorn Jump** (`games/unicorn-jump/`): A no-fail vertical platformer where you hop a pastel unicorn upward across rainbow platforms to collect glowing stars. Gathering 10 stars completes each level with a cheerful celebration before climbing onward.
 
 ## Testing & Porting to the R36H SD Card
-- **All-in-one deployment (`Princess Arcade`):** New games placed in their own kebab-case folder under `games/` (with `main.lua`, `conf.lua`, and `cover.png`) are **automatically discovered and bundled** into `games/princess-arcade/` whenever `Princess Arcade` is launched or ported—no manual registration is required. Always give every new game a `cover.png` so its card looks great in the Princess Arcade carousel.
-- **Play / Port menu:** Run `.\play.ps1` to test individual games or `princess-arcade` locally with LÖVE2D, or press **`P`** to deploy **Princess Arcade** (bundling all games) to the R36H SD card.
+- **All-in-one deployment (`Princess Arcade`):** New games placed in their own kebab-case folder under `src/games/` (with `main.lua`, `conf.lua`, and `cover.png`) are **automatically discovered and bundled** into `src/games/princess-arcade/` whenever `Princess Arcade` is launched or ported—no manual registration is required. Always give every new game a `cover.png` so its card looks great in the Princess Arcade carousel.
+- **Play / Port menu:** Run `.\scripts\play.ps1` to test individual games or `princess-arcade` locally with LÖVE2D, or press **`P`** to deploy **Princess Arcade** (bundling all games) to the R36H SD card.
 - **Direct port script:**
-  - Run `.\port-to-r36h.ps1` to deploy **Princess Arcade** (bundling all games) to the R36H SD card.
+  - Run `.\scripts\port-to-r36h.ps1` to deploy **Princess Arcade** (bundling all games) to the R36H SD card.
   - Auto-detects the R36H `EASYROMS` drive (e.g. `J:\`), packages `Princess Arcade.love` into `<drive>\love2d\`, copies `cover.png` to `<drive>\love2d\images\`, and updates `gamelist.xml`.
