@@ -444,48 +444,67 @@ end
 
 local function drawBumpers(state)
   for _, b in ipairs(state.bumpers) do
-    local pop = 1.0 + (b.hitTimer / 0.35) * 0.22
-    love.graphics.push()
-    love.graphics.translate(b.x, b.y)
-    love.graphics.scale(pop, pop)
-
-    -- Glow halo
-    local glowA = 0.22 + (b.hitTimer > 0 and 0.45 or 0) + (b.lit and 0.12 or 0)
-    love.graphics.setColor(b.color[1], b.color[2], b.color[3], glowA)
-    love.graphics.circle("fill", 0, 0, b.r + 9)
-
-    -- Main bumper body
-    love.graphics.setColor(b.color[1], b.color[2], b.color[3])
-    if b.kind == "star" then
-      love.graphics.circle("fill", 0, 0, b.r)
-      love.graphics.setColor(1.0, 0.97, 0.78)
-      drawStar(0, 0, b.r * 0.78, b.r * 0.38, -math.pi / 2)
-    elseif b.kind == "heart" then
-      love.graphics.circle("fill", 0, 0, b.r)
-      love.graphics.setColor(1.0, 0.86, 0.92)
-      drawHeart(0, 1, b.r * 0.65)
+    if b.popped and (b.popOutTimer or 0) <= 0 then
+      -- Soft translucent socket ring showing where popped bumpers will pop back in
+      love.graphics.setColor(b.color[1], b.color[2], b.color[3], 0.14)
+      love.graphics.setLineWidth(2)
+      love.graphics.circle("line", b.x, b.y, b.r * 0.72)
+      love.graphics.setColor(b.color[1], b.color[2], b.color[3], 0.10)
+      drawStar(b.x, b.y, 7, 3.2, -math.pi / 2)
     else
-      -- Cute spotted mushroom bumper
-      love.graphics.circle("fill", 0, 0, b.r)
-      love.graphics.setColor(1, 1, 1, 0.78)
-      love.graphics.circle("fill", -9, -8, 4.5)
-      love.graphics.circle("fill", 9, -7, 4.0)
-      love.graphics.circle("fill", 0, -13, 3.5)
+      local pop = 1.0 + (b.hitTimer / 0.35) * 0.22
+      local alpha = 1.0
+      if b.popped and (b.popOutTimer or 0) > 0 then
+        local t = b.popOutTimer / 0.18
+        pop = t * 1.24
+        alpha = t
+      elseif (b.popInTimer or 0) > 0 then
+        local p = 1.0 - (b.popInTimer / 0.32)
+        pop = math.sin(p * math.pi * 0.5) * (1.0 + 0.26 * math.sin(p * math.pi))
+      end
+
+      love.graphics.push()
+      love.graphics.translate(b.x, b.y)
+      love.graphics.scale(pop, pop)
+
+      -- Glow halo
+      local glowA = (0.22 + (b.hitTimer > 0 and 0.45 or 0) + (b.lit and 0.12 or 0)) * alpha
+      love.graphics.setColor(b.color[1], b.color[2], b.color[3], glowA)
+      love.graphics.circle("fill", 0, 0, b.r + 9)
+
+      -- Main bumper body
+      love.graphics.setColor(b.color[1], b.color[2], b.color[3], alpha)
+      if b.kind == "star" then
+        love.graphics.circle("fill", 0, 0, b.r)
+        love.graphics.setColor(1.0, 0.97, 0.78, alpha)
+        drawStar(0, 0, b.r * 0.78, b.r * 0.38, -math.pi / 2)
+      elseif b.kind == "heart" then
+        love.graphics.circle("fill", 0, 0, b.r)
+        love.graphics.setColor(1.0, 0.86, 0.92, alpha)
+        drawHeart(0, 1, b.r * 0.65)
+      else
+        -- Cute spotted mushroom bumper
+        love.graphics.circle("fill", 0, 0, b.r)
+        love.graphics.setColor(1, 1, 1, 0.78 * alpha)
+        love.graphics.circle("fill", -9, -8, 4.5)
+        love.graphics.circle("fill", 9, -7, 4.0)
+        love.graphics.circle("fill", 0, -13, 3.5)
+      end
+
+      -- Soft plum rim
+      love.graphics.setColor(0.32, 0.18, 0.38, alpha)
+      love.graphics.setLineWidth(2.4)
+      love.graphics.circle("line", 0, 0, b.r)
+
+      -- Cute kawaii face
+      love.graphics.setColor(0.24, 0.14, 0.28, alpha)
+      love.graphics.circle("fill", -5.5, 2, 2.2)
+      love.graphics.circle("fill", 5.5, 2, 2.2)
+      love.graphics.setLineWidth(1.6)
+      love.graphics.arc("line", "open", 0, 4, 4, 0.2, math.pi - 0.2)
+
+      love.graphics.pop()
     end
-
-    -- Soft plum rim
-    love.graphics.setColor(0.32, 0.18, 0.38)
-    love.graphics.setLineWidth(2.4)
-    love.graphics.circle("line", 0, 0, b.r)
-
-    -- Cute kawaii face
-    love.graphics.setColor(0.24, 0.14, 0.28)
-    love.graphics.circle("fill", -5.5, 2, 2.2)
-    love.graphics.circle("fill", 5.5, 2, 2.2)
-    love.graphics.setLineWidth(1.6)
-    love.graphics.arc("line", "open", 0, 4, 4, 0.2, math.pi - 0.2)
-
-    love.graphics.pop()
   end
 
   -- Level 2+ Rainbow Spinner

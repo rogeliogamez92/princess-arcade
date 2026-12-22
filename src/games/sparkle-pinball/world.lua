@@ -134,18 +134,18 @@ local function buildLevelLayout(level)
   if level == 1 then
     -- Level 1: 4 big, friendly glowing bumpers
     bumpers = {
-      { x = cx,       y = 128, r = 28, kind = "star",     color = { 1.00, 0.86, 0.40 }, hitTimer = 0, lit = false },
-      { x = cx - 98,  y = 198, r = 27, kind = "mushroom", color = { 1.00, 0.56, 0.76 }, hitTimer = 0, lit = false },
-      { x = cx + 98,  y = 198, r = 27, kind = "mushroom", color = { 0.78, 0.60, 1.00 }, hitTimer = 0, lit = false },
-      { x = cx,       y = 264, r = 26, kind = "star",     color = { 0.58, 0.92, 0.86 }, hitTimer = 0, lit = false },
+      { x = cx,       y = 128, r = 28, kind = "star",     color = { 1.00, 0.86, 0.40 }, hitTimer = 0, lit = false, popped = false, popOutTimer = 0, popInTimer = 0 },
+      { x = cx - 98,  y = 198, r = 27, kind = "mushroom", color = { 1.00, 0.56, 0.76 }, hitTimer = 0, lit = false, popped = false, popOutTimer = 0, popInTimer = 0 },
+      { x = cx + 98,  y = 198, r = 27, kind = "mushroom", color = { 0.78, 0.60, 1.00 }, hitTimer = 0, lit = false, popped = false, popOutTimer = 0, popInTimer = 0 },
+      { x = cx,       y = 264, r = 26, kind = "star",     color = { 0.58, 0.92, 0.86 }, hitTimer = 0, lit = false, popped = false, popOutTimer = 0, popInTimer = 0 },
     }
   elseif level == 2 then
     -- Level 2: Sparser bumpers + side deflectors + rainbow spinner
     bumpers = {
-      { x = cx - 86,  y = 142, r = 23, kind = "mushroom", color = { 1.00, 0.56, 0.76 }, hitTimer = 0, lit = false },
-      { x = cx + 86,  y = 142, r = 23, kind = "mushroom", color = { 0.78, 0.60, 1.00 }, hitTimer = 0, lit = false },
-      { x = cx - 142, y = 248, r = 21, kind = "heart",    color = { 1.00, 0.52, 0.68 }, hitTimer = 0, lit = false },
-      { x = cx + 142, y = 248, r = 21, kind = "heart",    color = { 1.00, 0.52, 0.68 }, hitTimer = 0, lit = false },
+      { x = cx - 86,  y = 142, r = 23, kind = "mushroom", color = { 1.00, 0.56, 0.76 }, hitTimer = 0, lit = false, popped = false, popOutTimer = 0, popInTimer = 0 },
+      { x = cx + 86,  y = 142, r = 23, kind = "mushroom", color = { 0.78, 0.60, 1.00 }, hitTimer = 0, lit = false, popped = false, popOutTimer = 0, popInTimer = 0 },
+      { x = cx - 142, y = 248, r = 21, kind = "heart",    color = { 1.00, 0.52, 0.68 }, hitTimer = 0, lit = false, popped = false, popOutTimer = 0, popInTimer = 0 },
+      { x = cx + 142, y = 248, r = 21, kind = "heart",    color = { 1.00, 0.52, 0.68 }, hitTimer = 0, lit = false, popped = false, popOutTimer = 0, popInTimer = 0 },
     }
     -- Angled upper castle-gate deflectors
     table.insert(blockers, { x1 = 72,  y1 = 180, x2 = 124, y2 = 208, bouncy = false, kind = "rail" })
@@ -155,9 +155,9 @@ local function buildLevelLayout(level)
     -- Level 3+: Sparser, smaller targets + moving castle-shield blocker(s) + multi-ball jewel
     local rMain = (level >= 4) and 20 or 22
     bumpers = {
-      { x = cx - 112, y = 148, r = rMain, kind = "mushroom", color = { 1.00, 0.56, 0.76 }, hitTimer = 0, lit = false },
-      { x = cx + 112, y = 148, r = rMain, kind = "mushroom", color = { 0.78, 0.60, 1.00 }, hitTimer = 0, lit = false },
-      { x = cx,       y = 266, r = rMain, kind = "star",     color = { 1.00, 0.86, 0.40 }, hitTimer = 0, lit = false },
+      { x = cx - 112, y = 148, r = rMain, kind = "mushroom", color = { 1.00, 0.56, 0.76 }, hitTimer = 0, lit = false, popped = false, popOutTimer = 0, popInTimer = 0 },
+      { x = cx + 112, y = 148, r = rMain, kind = "mushroom", color = { 0.78, 0.60, 1.00 }, hitTimer = 0, lit = false, popped = false, popOutTimer = 0, popInTimer = 0 },
+      { x = cx,       y = 266, r = rMain, kind = "star",     color = { 1.00, 0.86, 0.40 }, hitTimer = 0, lit = false, popped = false, popOutTimer = 0, popInTimer = 0 },
     }
     -- Angled upper castle-gate deflectors
     table.insert(blockers, { x1 = 70,  y1 = 194, x2 = 122, y2 = 220, bouncy = false, kind = "rail" })
@@ -213,6 +213,7 @@ function World.startLevel(state, level)
   state.plungerWaiting = true
   state.plungerTimer = 0
   state.tableFlash = 0
+  state.bumperRespawnTimer = 0
 
   state.bumpers, state.blockers, state.spinner, state.jewel = buildLevelLayout(level)
 
@@ -243,6 +244,7 @@ function World.newState()
     plungerWaiting = true,
     plungerTimer = 0,
     tableFlash = 0,
+    bumperRespawnTimer = 0,
     gravity = 245,
     bumperBounce = 325,
     walls = buildWalls(),
@@ -518,27 +520,48 @@ local function stepPhysics(state, dt)
       collideFlipper(state, ball, state.leftFlipper, sdt)
       collideFlipper(state, ball, state.rightFlipper, sdt)
 
-      -- Bumpers
+      -- Bumpers (pop away when hit; all pop back in once every bumper is popped)
       for _, b in ipairs(state.bumpers) do
-        local dx = ball.x - b.x
-        local dy = ball.y - b.y
-        local minDist = ball.r + b.r
-        local distSq = dx * dx + dy * dy
-        if distSq < minDist * minDist and distSq > 0.000001 then
-          local dist = math.sqrt(distSq)
-          local nx = dx / dist
-          local ny = dy / dist
-          ball.x = b.x + nx * minDist
-          ball.y = b.y + ny * minDist
+        if not b.popped then
+          local dx = ball.x - b.x
+          local dy = ball.y - b.y
+          local minDist = ball.r + b.r
+          local distSq = dx * dx + dy * dy
+          if distSq < minDist * minDist then
+            local nx, ny = 0, -1
+            if distSq > 0.000001 then
+              local dist = math.sqrt(distSq)
+              nx = dx / dist
+              ny = dy / dist
+            end
+            ball.x = b.x + nx * minDist
+            ball.y = b.y + ny * minDist
 
-          local bounce = state.bumperBounce
-          ball.vx = nx * bounce + (love.math.random() - 0.5) * 40
-          ball.vy = ny * bounce - 30
+            local bounce = state.bumperBounce
+            ball.vx = nx * bounce + (love.math.random() - 0.5) * 40
+            ball.vy = ny * bounce - 30
 
-          if b.hitTimer <= 0.05 then
-            b.hitTimer = 0.35
-            b.lit = true
-            awardStar(state, b.x, b.y, b.color)
+            -- Brief grace window during pop-in so a ball overlapping a respawning bumper doesn't instantly re-pop it
+            if b.popInTimer <= 0.16 then
+              b.popped = true
+              b.popOutTimer = 0.18
+              b.hitTimer = 0.35
+              b.lit = true
+              awardStar(state, b.x, b.y, b.color)
+
+              if state.mode == "playing" then
+                local allPopped = true
+                for _, other in ipairs(state.bumpers) do
+                  if not other.popped then
+                    allPopped = false
+                    break
+                  end
+                end
+                if allPopped then
+                  state.bumperRespawnTimer = 0.32
+                end
+              end
+            end
           end
         end
       end
@@ -657,6 +680,27 @@ function World.update(state, dt)
   for _, b in ipairs(state.bumpers) do
     if b.hitTimer > 0 then
       b.hitTimer = math.max(0, b.hitTimer - dt)
+    end
+    if b.popOutTimer > 0 then
+      b.popOutTimer = math.max(0, b.popOutTimer - dt)
+    end
+    if b.popInTimer > 0 then
+      b.popInTimer = math.max(0, b.popInTimer - dt)
+    end
+  end
+
+  if state.bumperRespawnTimer > 0 then
+    state.bumperRespawnTimer = math.max(0, state.bumperRespawnTimer - dt)
+    if state.bumperRespawnTimer == 0 and state.mode == "playing" then
+      for _, b in ipairs(state.bumpers) do
+        b.popped = false
+        b.popOutTimer = 0
+        b.popInTimer = 0.32
+        b.hitTimer = 0
+        b.lit = false
+        spawnParticles(state, b.x, b.y, 8, b.color, 0.85)
+      end
+      Audio.play(Audio.spinner)
     end
   end
 
